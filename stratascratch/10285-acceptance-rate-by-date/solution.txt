@@ -1,0 +1,33 @@
+# Import your libraries
+import pyspark
+from pyspark.sql.functions import *
+from pyspark.sql.window import Window
+
+# Start writing code
+res = (
+    fb_friend_requests.filter(col('action')=='sent').alias('fb1')
+    .join(
+        fb_friend_requests.alias('fb2'),
+        (col('fb1.user_id_sender') == col('fb2.user_id_sender')) & 
+        (col('fb1.user_id_receiver') == col('fb2.user_id_receiver')) & 
+        # (col('fb1.action') == 'sent') &
+        (col('fb2.action') == 'accepted'),
+        'left'
+    )
+    .withColumn(
+        'acceptance_count',
+        count(when(col('fb2.action') == 'accepted', 1)).over(Window.partitionBy('fb1.date')) / count('*').over(Window.partitionBy('fb1.date'))
+    )
+    .select(
+        col('fb1.date'),
+        col('acceptance_count')
+    )
+    .distinct()
+    # .count(when(col('action')=='sent', 1)).over(Window.partitionBy('date'))
+    # .filter(
+    #     col('fb2.action').isNotNull()
+    # )
+)
+
+# To validate your solution, convert your final PySpark df to a pandas df
+res.toPandas()
